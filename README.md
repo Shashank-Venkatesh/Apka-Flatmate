@@ -1,0 +1,302 @@
+# Apka Flatmate
+
+Apka Flatmate is a Flutter mobile app prototype for finding a flatmate with
+compatible habits, budget, and expectations. The project explores a
+people-first flatmate discovery experience with a bold Neubrutalist design.
+
+> **Status:** UI prototype. The screens currently use local sample content.
+> Authentication, persistent profiles and matches, real chat, and other
+> Supabase-backed features are not implemented.
+
+## What is in the app
+
+- **Discover:** Sample flatmate profiles with lifestyle tags, budget, a
+  compatibility preview, and a filter-sheet prototype.
+- **Matches:** Sample match cards and compatibility labels.
+- **Chats:** A local message composer and a meetup-sheet prototype.
+- **Profile:** Sample profile details, lifestyle preferences, and expectations.
+- **Shared design:** App colors and typography, plus reusable bordered cards,
+  buttons, and tags.
+
+These are demonstrations, not connected product features. Like and pass both
+advance through sample profiles. Match data is fixed demo content. Chat messages
+exist only in screen memory and are not sent or persisted. Profile edit buttons
+and meetup options do not save or propose anything.
+
+## Getting started
+
+### Requirements
+
+| Tool | Requirement |
+| --- | --- |
+| Flutter | Stable channel; the bundled Dart SDK must satisfy `^3.14.0` from `pubspec.yaml` |
+| Android | Android Studio, Android SDK, and an emulator or connected device |
+| iOS | macOS with Xcode and an iOS simulator or connected device; deployment target is iOS 15 |
+| Java | Java 17-compatible Android build environment |
+
+This repository currently contains Android and iOS platform projects. Web,
+desktop, and other platform targets are **not configured**.
+
+Install Flutter using the [official installation guide](https://docs.flutter.dev/get-started/install),
+then check the local toolchain:
+
+```bash
+flutter --version
+flutter doctor -v
+```
+
+For Android, install the SDK tools through Android Studio, accept the Android
+SDK licenses if requested, and make sure `flutter doctor -v` detects the SDK.
+For iOS, use a Mac with Xcode configured; iOS builds cannot be produced on
+Linux or Windows.
+
+### Get the project running
+
+Clone the repository, fetch its Dart and Flutter packages, then check for a
+connected simulator or device:
+
+```bash
+git clone https://github.com/Shashank-Venkatesh/Apka-Flatmate.git
+cd Apka-Flatmate
+flutter pub get
+flutter devices
+flutter run
+```
+
+If more than one device is available, choose one explicitly:
+
+```bash
+flutter run -d <device-id>
+```
+
+`flutter devices` prints the available device IDs. Start an emulator or
+simulator before running if none is listed.
+
+## Day-to-day commands
+
+Run these from the repository root:
+
+```bash
+# Fetch packages declared in pubspec.yaml / pubspec.lock
+flutter pub get
+
+# Format Dart source and tests
+dart format lib test
+
+# Run static analysis and project lints
+flutter analyze
+
+# Run automated tests
+flutter test
+
+# Run the app on a detected device
+flutter run
+```
+
+Platform builds:
+
+```bash
+# Android debug APK (requires Android SDK setup)
+flutter build apk --debug
+
+# iOS simulator build (requires macOS and Xcode)
+flutter build ios --simulator
+```
+
+The project currently has one widget smoke test in `test/widget_test.dart`.
+It verifies that the Discover screen renders; it does not test backend or
+end-to-end behavior.
+
+## Project structure
+
+```text
+lib/
+├── core/
+│   ├── theme/
+│   │   └── app_theme.dart          # Palette and global Material theme
+│   └── widgets/
+│       └── neubrutalist.dart       # Shared card, button, and tag widgets
+├── data/
+│   └── demo/
+│       └── demo_profiles.dart      # Sample profiles used by prototype screens
+├── features/
+│   ├── chat/
+│   │   └── chat_screen.dart
+│   ├── discover/
+│   │   └── discover_screen.dart
+│   ├── matches/
+│   │   └── matches_screen.dart
+│   └── profile/
+│       └── profile_screen.dart
+└── main.dart                       # App initialization and navigation
+
+test/
+└── widget_test.dart
+
+android/                            # Android app and Gradle configuration
+ios/                                # iOS app and Xcode configuration
+```
+
+The app is currently organized by feature. Shared theme and UI components live
+under `core/`, while clearly separated demo profile data lives under `data/`.
+Feature screens currently contain their presentation and local prototype state;
+repository, service, and domain/business-logic layers are **not configured**.
+
+## App architecture
+
+```mermaid
+flowchart TD
+    Entry["main.dart"] --> Init["Optional Supabase client initialization"]
+    Entry --> Scope["Riverpod ProviderScope"]
+    Scope --> Router["GoRouter stateful tab shell"]
+    Router --> Discover["Discover"]
+    Router --> Matches["Matches"]
+    Router --> Chats["Chats"]
+    Router --> Profile["Profile"]
+    Discover --> Demo["Local demo profile data"]
+    Matches --> Demo
+    Discover --> Core["Shared theme and UI widgets"]
+    Matches --> Core
+    Chats --> Core
+    Profile --> Core
+```
+
+Navigation uses `GoRouter` with four stateful bottom-navigation branches:
+Discover, Matches, Chats, and Profile. Riverpod's `ProviderScope` wraps the app,
+but the current screens do not define or consume Riverpod providers; screen
+state is local to Flutter widgets.
+
+## Dependencies and configuration
+
+### Main dependencies
+
+| Package | Current role |
+| --- | --- |
+| `material_ui` | Flutter Material UI widgets used by the app |
+| `flutter_riverpod` | Riverpod dependency and app-level `ProviderScope`; feature providers are not implemented |
+| `go_router` | Bottom-tab routing and navigation |
+| `supabase_flutter` | Optional Supabase client initialization |
+| `cupertino_icons` | Cupertino icon assets dependency |
+
+Development dependencies are `flutter_test` and `flutter_lints`. The project
+does not currently use code generation, a REST/GraphQL client, Firebase,
+`.env` files, custom fonts, or application image assets. Native launcher and
+launch-screen assets are present in the platform folders.
+
+### Supabase
+
+Supabase is optional. When both values below are supplied, `main.dart`
+initializes the Supabase client. Otherwise the app starts without initializing
+Supabase and displays its local demo content.
+
+```bash
+flutter run \
+  --dart-define=SUPABASE_URL=https://YOUR_PROJECT_ID.supabase.co \
+  --dart-define=SUPABASE_ANON_KEY=YOUR_SUPABASE_PUBLISHABLE_KEY
+```
+
+`SUPABASE_ANON_KEY` is the Dart define name expected by the app; the code
+passes its value as Supabase's `publishableKey`. These values currently only
+initialize the client. The app does not yet use Supabase Auth, database
+queries, Storage, or Realtime messaging. No Supabase project schema or backend
+configuration is included in this repository.
+
+Never put a Supabase `service_role` key in a mobile app or commit credentials
+to source control. The Supabase publishable key is intended for client use;
+secure access must be enforced with appropriate Supabase policies when backend
+features are implemented.
+
+### Platform configuration
+
+- Android application ID: `com.example.apka_flatmate` (template value; replace
+  before publishing).
+- Android release signing: not configured for production; the generated
+  Android build currently uses debug signing.
+- iOS bundle ID: `com.example.apkaFlatmate` (template value; replace before
+  publishing).
+- iOS minimum deployment target: 15.0.
+- Android SDK compile/min/target values: use the Flutter Gradle plugin defaults.
+- Android Gradle configuration uses Kotlin DSL and the Gradle wrapper.
+
+## Working on the code
+
+1. Keep profile examples in `lib/data/demo/demo_profiles.dart` clearly marked
+   as demo data; do not treat them as production users.
+2. Put shared visual tokens and reusable Neubrutalist components in
+   `lib/core/`.
+3. Keep screen-specific UI in its corresponding `lib/features/<feature>/`
+   folder.
+4. When adding backend behavior, introduce repository/service boundaries and
+   connect screens to real state rather than expanding prototype-only local
+   lists.
+5. Add or update tests alongside behavior changes.
+6. Before submitting a change, run:
+
+   ```bash
+   dart format lib test
+   flutter analyze
+   flutter test
+   ```
+
+There are no project-specific code-generation commands or CI workflows
+configured at this time.
+
+## Discover walkthrough progress
+
+- **Status:** Complete for the current prototype. Google OAuth/signup-only
+  triggering remains deferred until authentication exists.
+- **Files created:** `lib/features/discover/discover_tour.dart`,
+  `test/discover_tour_test.dart`.
+- **Files modified:** `lib/features/discover/discover_screen.dart`,
+  `pubspec.yaml`, `pubspec.lock`, and this README.
+- **Files removed:** None.
+- **Architecture decisions:** The coach marks live in a separate
+  `DiscoverTour` module with four GlobalKey anchors on existing Discover
+  elements. Its overlay dims the screen, outlines the active target, positions
+  the Neubrutalist pop-up nearby, and scrolls the card/actions into view when
+  needed. `appTourCompleted` is persisted separately from the
+  `onboardingCompleted` key. Debug builds show the tour once per process run
+  for local testing; non-debug builds show it once per installation. No new
+  package was added; `shared_preferences` was promoted from transitive to
+  direct use for the completion flag.
+- **Authentication limitation:** Signup, login, and Google OAuth do not exist
+  in this prototype. The temporary non-debug trigger is therefore the first
+  Discover visit on an installation, not a new-signup event. Connect it to
+  successful signup and bypass it for login when OAuth is added.
+- **Bugs and failed attempts:** The first layout check exposed an unconstrained
+  pop-up that filled the screen; the custom layout now caps width and positions
+  the measured pop-up against its target. Initial analysis also found an
+  integer/double width mismatch, corrected with double-valued constraints.
+  Engram's graph refresh was attempted but could not run because the CLI is
+  unavailable and this repository has no `.engram/graph.json`.
+- **Testing:** Focused analysis passed with no issues. All four tests passed
+  across `test/discover_tour_test.dart` and the existing Discover smoke test.
+  Coverage includes step messages/order, Back, Skip, Done, preference
+  persistence/isolation, and location/filter pop-up positioning. `dart format`
+  completed on the changed Dart files.
+- **Remaining work:** When OAuth/signup is introduced, replace the temporary
+  first-install trigger with an explicit successful-signup handoff.
+
+## Current gaps
+
+- Authentication, onboarding, editable preferences, and profile persistence
+  are not implemented.
+- Discover filters are visual only; profile selection is local demo behavior.
+- Match cards use fixed sample data; mutual matching is not implemented.
+- Chat is not connected to another user, Supabase Realtime, or persistent
+  storage.
+- Meetup and profile-edit actions are prototypes and do not save data.
+- Notifications, image upload/storage, and production release signing are not
+  configured.
+- Additional app-level loading, error, and empty states are not implemented.
+
+## Useful documentation
+
+- [Flutter installation](https://docs.flutter.dev/get-started/install)
+- [Flutter documentation](https://docs.flutter.dev/)
+- [Dart language documentation](https://dart.dev/guides)
+- [Riverpod documentation](https://riverpod.dev/)
+- [GoRouter package](https://pub.dev/packages/go_router)
+- [Supabase Flutter quickstart](https://supabase.com/docs/reference/dart/introduction)
+- [Android Studio](https://developer.android.com/studio)
+- [Xcode](https://developer.apple.com/xcode/)
