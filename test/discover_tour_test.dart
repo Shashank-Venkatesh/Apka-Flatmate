@@ -58,12 +58,46 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('3 of 4'), findsOneWidget);
     expect(find.text('WHY YOU MATCH'), findsOneWidget);
+    final details = tester.getRect(
+      find.byKey(const ValueKey('discover-tour-profile-details')),
+    );
+    final detailsPopup = tester.getRect(
+      find.byKey(const ValueKey('discover-tour-popup')),
+    );
+    expect(
+      detailsPopup.bottom,
+      lessThanOrEqualTo(details.top),
+      reason: 'Popup: $detailsPopup; highlighted details: $details',
+    );
+    expect(
+      details.bottom,
+      lessThanOrEqualTo(
+        tester.view.physicalSize.height / tester.view.devicePixelRatio,
+      ),
+    );
 
     await tester.tap(find.text('NEXT'));
     await tester.pumpAndSettle();
     expect(find.text('4 of 4'), findsOneWidget);
     expect(find.text('PASS'), findsOneWidget);
     expect(find.text('LIKE'), findsOneWidget);
+    final finalPopup = tester.getRect(
+      find.byKey(const ValueKey('discover-tour-popup')),
+    );
+    expect(finalPopup.bottom, lessThan(tester.getRect(find.text('PASS')).top));
+    expect(finalPopup.bottom, lessThan(tester.getRect(find.text('LIKE')).top));
+    expect(
+      tester.getRect(find.text('PASS')).bottom,
+      lessThanOrEqualTo(
+        tester.view.physicalSize.height / tester.view.devicePixelRatio,
+      ),
+    );
+    expect(
+      tester.getRect(find.text('LIKE')).bottom,
+      lessThanOrEqualTo(
+        tester.view.physicalSize.height / tester.view.devicePixelRatio,
+      ),
+    );
 
     await tester.tap(find.text("LET'S GO"));
     await tester.pumpAndSettle();

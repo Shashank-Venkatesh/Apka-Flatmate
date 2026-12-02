@@ -16,7 +16,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   int selected = 0;
   final _locationTourKey = GlobalKey(debugLabel: 'discover-tour-location');
   final _filtersTourKey = GlobalKey(debugLabel: 'discover-tour-filters');
-  final _cardTourKey = GlobalKey(debugLabel: 'discover-tour-card');
+  final _detailsTourKey = GlobalKey(debugLabel: 'discover-tour-details');
   final _actionsTourKey = GlobalKey(debugLabel: 'discover-tour-actions');
 
   @override
@@ -95,7 +95,6 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         ),
         const SizedBox(height: 18),
         NBCard(
-          key: _cardTourKey,
           padding: EdgeInsets.zero,
           color: AppColors.white,
           child: Column(
@@ -167,30 +166,38 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _InfoChip(
-                            icon: Icons.payments_outlined,
-                            text: profile.budget,
+                    KeyedSubtree(
+                      key: const ValueKey('discover-tour-profile-details'),
+                      child: Column(
+                        key: _detailsTourKey,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _InfoChip(
+                                  icon: Icons.payments_outlined,
+                                  text: profile.budget,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: _InfoChip(
+                                  icon: Icons.calendar_month,
+                                  text: profile.moveIn,
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: _InfoChip(
-                            icon: Icons.calendar_month,
-                            text: profile.moveIn,
+                          const SizedBox(height: 14),
+                          Wrap(
+                            spacing: 7,
+                            runSpacing: 7,
+                            children: profile.tags
+                                .map((tag) => LifestyleTag(tag))
+                                .toList(),
                           ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    Wrap(
-                      spacing: 7,
-                      runSpacing: 7,
-                      children: profile.tags
-                          .map((tag) => LifestyleTag(tag))
-                          .toList(),
+                        ],
+                      ),
                     ),
                     const SizedBox(height: 14),
                     Text(profile.bio),
@@ -236,7 +243,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       targetKeys: [
         _locationTourKey,
         _filtersTourKey,
-        _cardTourKey,
+        _detailsTourKey,
         _actionsTourKey,
       ],
       child: discoverContent,
