@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -57,7 +58,7 @@ void main() {
     await tester.tap(find.text('NEXT'));
     await tester.pumpAndSettle();
     expect(find.text('3 of 4'), findsOneWidget);
-    expect(find.text('WHY YOU MATCH'), findsOneWidget);
+    expect(find.text('ABOUT THIS PROFILE'), findsOneWidget);
     final details = tester.getRect(
       find.byKey(const ValueKey('discover-tour-profile-details')),
     );
@@ -149,7 +150,9 @@ void main() {
 
 Future<void> _pumpDiscover(WidgetTester tester) async {
   await tester.pumpWidget(
-    const MaterialApp(home: Scaffold(body: DiscoverScreen())),
+    const ProviderScope(
+      child: MaterialApp(home: Scaffold(body: DiscoverScreen())),
+    ),
   );
   await tester.pumpAndSettle();
 }

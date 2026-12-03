@@ -10,8 +10,8 @@ people-first flatmate discovery experience with a bold Neubrutalist design.
 
 ## What is in the app
 
-- **Discover:** Sample flatmate profiles with lifestyle tags, budget, a
-  compatibility preview, and a filter-sheet prototype.
+- **Discover:** Sample flatmate profiles with lifestyle tags, budget, and
+  functional quick and advanced filters against local demo data.
 - **Matches:** Sample match cards and compatibility labels.
 - **Chats:** A local message composer and a meetup-sheet prototype.
 - **Profile:** Sample profile details, lifestyle preferences, and expectations.
@@ -103,9 +103,9 @@ flutter build apk --debug
 flutter build ios --simulator
 ```
 
-The project currently has one widget smoke test in `test/widget_test.dart`.
-It verifies that the Discover screen renders; it does not test backend or
-end-to-end behavior.
+Tests cover the Discover screen, onboarding walkthrough, and local filter
+matching/state behavior. Backend and production end-to-end behavior are not
+tested because those integrations are not configured.
 
 ## Project structure
 
@@ -118,12 +118,13 @@ lib/
 │       └── neubrutalist.dart       # Shared card, button, and tag widgets
 ├── data/
 │   └── demo/
-│       └── demo_profiles.dart      # Sample profiles used by prototype screens
+│       └── demo_profiles.dart      # Sample profiles and filterable demo traits
 ├── features/
 │   ├── chat/
 │   │   └── chat_screen.dart
 │   ├── discover/
-│   │   └── discover_screen.dart
+│   │   ├── discover_screen.dart
+│   │   └── filtering/              # Filter model, state, engine, and UI
 │   ├── matches/
 │   │   └── matches_screen.dart
 │   └── profile/
@@ -139,8 +140,10 @@ ios/                                # iOS app and Xcode configuration
 
 The app is currently organized by feature. Shared theme and UI components live
 under `core/`, while clearly separated demo profile data lives under `data/`.
-Feature screens currently contain their presentation and local prototype state;
-repository, service, and domain/business-logic layers are **not configured**.
+Feature screens contain presentation and local prototype state. Discover
+filtering has a separate filter model, Riverpod draft/applied state, and
+matching engine; production repositories and backend business logic are not
+configured.
 
 ## App architecture
 
@@ -153,7 +156,9 @@ flowchart TD
     Router --> Matches["Matches"]
     Router --> Chats["Chats"]
     Router --> Profile["Profile"]
-    Discover --> Demo["Local demo profile data"]
+    Discover --> FilterState["Riverpod draft / applied filters"]
+    Discover --> FilterEngine["Local filter and preference ranking"]
+    FilterEngine --> Demo["Local demo profile data"]
     Matches --> Demo
     Discover --> Core["Shared theme and UI widgets"]
     Matches --> Core
@@ -162,9 +167,9 @@ flowchart TD
 ```
 
 Navigation uses `GoRouter` with four stateful bottom-navigation branches:
-Discover, Matches, Chats, and Profile. Riverpod's `ProviderScope` wraps the app,
-but the current screens do not define or consume Riverpod providers; screen
-state is local to Flutter widgets.
+Discover, Matches, Chats, and Profile. Riverpod's `ProviderScope` wraps the app.
+Discover filters use a Riverpod notifier to keep draft changes separate from
+applied filters; the other prototype screens retain local widget state.
 
 ## Dependencies and configuration
 
@@ -173,7 +178,7 @@ state is local to Flutter widgets.
 | Package | Current role |
 | --- | --- |
 | `material_ui` | Flutter Material UI widgets used by the app |
-| `flutter_riverpod` | Riverpod dependency and app-level `ProviderScope`; feature providers are not implemented |
+| `flutter_riverpod` | App-level `ProviderScope` and Discover filter state |
 | `go_router` | Bottom-tab routing and navigation |
 | `supabase_flutter` | Optional Supabase client initialization |
 | `cupertino_icons` | Cupertino icon assets dependency |
@@ -277,11 +282,33 @@ configured at this time.
 - **Remaining work:** When OAuth/signup is introduced, replace the temporary
   first-install trigger with an explicit successful-signup handoff.
 
+## Discover filtering progress
+
+- **Status:** Quick filter sheet and advanced filter route apply filters to the
+  local demo profiles. Location, monthly affordability budget, and lifestyle
+  preferences support `MUST HAVE`, `PREFER`, and `DOESN'T MATTER`.
+- **Behavior:** Draft changes are discarded on cancel and applied only from
+  **SHOW PEOPLE** or **APPLY FILTERS**. Mandatory filter groups combine with
+  AND; selected values within a group combine with OR. Soft preferences rank
+  eligible demo profiles without excluding them.
+- **Data limits:** Sample profiles have explicit demo locations, budgets, and
+  lifestyle traits. Missing traits do not satisfy mandatory filters. There is
+  no current-user preference profile, Supabase profile query, authentication,
+  coordinates, pagination, or production compatibility service; the app does
+  not claim to provide those capabilities.
+- **Compatibility:** Discover does not show a fabricated compatibility
+  percentage. Compatibility scoring needs both users' saved preferences and is
+  deferred until those profiles exist.
+- **Files:** Filter state, model, engine, and UI are under
+  `lib/features/discover/filtering/`; focused filter tests are in
+  `test/discover_filtering_test.dart`.
+
 ## Current gaps
 
 - Authentication, onboarding, editable preferences, and profile persistence
   are not implemented.
-- Discover filters are visual only; profile selection is local demo behavior.
+- Discover filtering uses local sample profiles only; profile selection is
+  local demo behavior.
 - Match cards use fixed sample data; mutual matching is not implemented.
 - Chat is not connected to another user, Supabase Realtime, or persistent
   storage.

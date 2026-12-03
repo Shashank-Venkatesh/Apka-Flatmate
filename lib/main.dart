@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/theme/app_theme.dart';
 import 'features/discover/discover_screen.dart';
+import 'features/discover/filtering/filter_screen.dart';
 import 'features/matches/matches_screen.dart';
 import 'features/chat/chat_screen.dart';
 import 'features/profile/profile_screen.dart';
@@ -39,6 +40,12 @@ class ApkaFlatmateApp extends ConsumerWidget {
               GoRoute(
                 path: '/discover',
                 builder: (context, state) => const DiscoverScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'filters',
+                    builder: (context, state) => const FilterScreen(),
+                  ),
+                ],
               ),
             ],
           ),

@@ -74,6 +74,7 @@ class _DiscoverTourState extends State<DiscoverTour> {
     if (targetContext != null && index >= 2) {
       await Scrollable.ensureVisible(
         targetContext,
+
         alignment: 1,
         duration: Duration.zero,
       );
