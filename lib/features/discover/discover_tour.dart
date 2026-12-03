@@ -74,12 +74,50 @@ class _DiscoverTourState extends State<DiscoverTour> {
     if (targetContext != null && index >= 2) {
       await Scrollable.ensureVisible(
         targetContext,
-        alignment: index == _steps.length - 1 ? 1 : 0,
+
+        alignment: 1,
         duration: Duration.zero,
       );
+      if (!mounted) return;
+      _alignTargetToOverlay(targetContext);
+      await WidgetsBinding.instance.endOfFrame;
     }
 
     if (mounted) setState(() => _activeStep = index);
+  }
+
+  void _alignTargetToOverlay(BuildContext targetContext) {
+    final targetBox = targetContext.findRenderObject();
+    final stackBox = _stackKey.currentContext?.findRenderObject();
+    final scrollable = Scrollable.maybeOf(targetContext);
+    if (targetBox is! RenderBox ||
+        stackBox is! RenderBox ||
+        !targetBox.attached ||
+        !stackBox.attached ||
+        !targetBox.hasSize ||
+        !stackBox.hasSize ||
+        scrollable == null ||
+        !scrollable.position.hasContentDimensions) {
+      return;
+    }
+
+    final top = stackBox
+        .globalToLocal(targetBox.localToGlobal(Offset.zero))
+        .dy;
+    final bottom = top + targetBox.size.height;
+    final adjustment = bottom > stackBox.size.height
+        ? bottom - stackBox.size.height
+        : top < 0
+        ? top
+        : 0.0;
+    if (adjustment == 0) return;
+
+    final position = scrollable.position;
+    position.jumpTo(
+      (position.pixels + adjustment)
+          .clamp(position.minScrollExtent, position.maxScrollExtent)
+          .toDouble(),
+    );
   }
 
   Future<void> _finish() async {
@@ -276,9 +314,9 @@ class _TourPopup extends StatelessWidget {
   Widget build(BuildContext context) {
     final isLastStep = index == _steps.length - 1;
     return NBCard(
+      key: const ValueKey('discover-tour-popup'),
       color: AppColors.paper,
       child: Column(
-        key: const ValueKey('discover-tour-popup'),
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

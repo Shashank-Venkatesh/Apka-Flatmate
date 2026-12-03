@@ -1,27 +1,61 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/neubrutalist.dart';
-import '../../data/demo/demo_profiles.dart';
 import 'discover_tour.dart';
+import 'filtering/discover_filter_state.dart';
+import 'filtering/discover_filters.dart';
+import 'filtering/filter_engine.dart';
+import 'filtering/discover_profile_repository.dart';
+import 'filtering/quick_filter_sheet.dart';
 
-class DiscoverScreen extends StatefulWidget {
+class DiscoverScreen extends ConsumerStatefulWidget {
   const DiscoverScreen({super.key});
 
   @override
-  State<DiscoverScreen> createState() => _DiscoverScreenState();
+  ConsumerState<DiscoverScreen> createState() => _DiscoverScreenState();
 }
 
-class _DiscoverScreenState extends State<DiscoverScreen> {
+class _DiscoverScreenState extends ConsumerState<DiscoverScreen> {
   int selected = 0;
   final _locationTourKey = GlobalKey(debugLabel: 'discover-tour-location');
   final _filtersTourKey = GlobalKey(debugLabel: 'discover-tour-filters');
-  final _cardTourKey = GlobalKey(debugLabel: 'discover-tour-card');
+  final _detailsTourKey = GlobalKey(debugLabel: 'discover-tour-details');
   final _actionsTourKey = GlobalKey(debugLabel: 'discover-tour-actions');
 
   @override
   Widget build(BuildContext context) {
-    final profile = demoProfiles[selected];
+    final appliedFilters = ref.watch(
+      discoverFilterControllerProvider.select((state) => state.applied),
+    );
+    ref.listen(
+      discoverFilterControllerProvider.select((state) => state.applied),
+      (previous, next) {
+        if (previous != next) setState(() => selected = 0);
+      },
+    );
+    final profileData = ref.watch(discoverProfileRepositoryProvider).profiles;
+    final profiles = filterAndRankProfiles(profileData, appliedFilters);
+    final profile = profiles.isEmpty
+        ? null
+        : profiles[selected % profiles.length];
+    final availableLocations = availableFilterLocations(profileData);
+    final selectedLocations = availableLocations
+        .where(
+          (location) =>
+              appliedFilters.locationPriority !=
+                  FilterPriority.doesntMatter &&
+              appliedFilters.locations.contains(location.id),
+        )
+        .map((location) => location.label.toUpperCase())
+        .toList(growable: false);
+    final locationLabel = selectedLocations.length == 1
+        ? selectedLocations.single
+        : selectedLocations.length > 1
+        ? '${selectedLocations.length} LOCATIONS'
+        : 'CHENNAI';
     final discoverContent = ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
       children: [
@@ -64,13 +98,13 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                   color: AppColors.white,
                   border: Border.all(color: AppColors.black, width: 3),
                 ),
-                child: const Row(
+                child: Row(
                   children: [
-                    Icon(Icons.location_on_outlined, size: 20),
-                    SizedBox(width: 8),
+                    const Icon(Icons.location_on_outlined, size: 20),
+                    const SizedBox(width: 8),
                     Text(
-                      'CHENNAI',
-                      style: TextStyle(fontWeight: FontWeight.w800),
+                      locationLabel,
+                      style: const TextStyle(fontWeight: FontWeight.w800),
                     ),
                   ],
                 ),
@@ -85,209 +119,230 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                 color: AppColors.blue,
                 border: Border.all(color: AppColors.black, width: 3),
               ),
-              child: IconButton(
-                tooltip: 'Open filters',
-                onPressed: () => _showFilters(context),
-                icon: const Icon(Icons.tune),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 18),
-        NBCard(
-          key: _cardTourKey,
-          padding: EdgeInsets.zero,
-          color: AppColors.white,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                height: 210,
-                width: double.infinity,
-                decoration: const BoxDecoration(
-                  color: AppColors.blue,
-                  border: Border(
-                    bottom: BorderSide(color: AppColors.black, width: 3),
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  IconButton(
+                    tooltip: 'Open filters',
+                    onPressed: () => _showFilters(context),
+                    icon: const Icon(Icons.tune),
                   ),
-                ),
-                child: Stack(
-                  children: [
-                    Center(
+                  if (appliedFilters.activeFilterCount > 0)
+                    Positioned(
+                      right: -7,
+                      top: -7,
                       child: Container(
-                        width: 116,
-                        height: 116,
+                        width: 21,
+                        height: 21,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           color: AppColors.yellow,
                           shape: BoxShape.circle,
-                          border: Border.all(color: AppColors.black, width: 4),
+                          border: Border.all(color: AppColors.black, width: 2),
                         ),
                         child: Text(
-                          profile.avatar,
+                          '${appliedFilters.activeFilterCount}',
                           style: const TextStyle(
-                            fontSize: 52,
+                            fontSize: 10,
                             fontWeight: FontWeight.w900,
                           ),
                         ),
                       ),
                     ),
-                    Positioned(
-                      left: 12,
-                      top: 12,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.green,
-                          border: Border.all(color: AppColors.black, width: 3),
-                        ),
-                        child: Text(
-                          '${profile.compatibility}% MATCH',
-                          style: const TextStyle(fontWeight: FontWeight.w900),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${profile.name.toUpperUpper}, ${profile.age}',
-                      style: Theme.of(context).textTheme.headlineMedium,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${profile.job} · ${profile.location}',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _InfoChip(
-                            icon: Icons.payments_outlined,
-                            text: profile.budget,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: _InfoChip(
-                            icon: Icons.calendar_month,
-                            text: profile.moveIn,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    Wrap(
-                      spacing: 7,
-                      runSpacing: 7,
-                      children: profile.tags
-                          .map((tag) => LifestyleTag(tag))
-                          .toList(),
-                    ),
-                    const SizedBox(height: 14),
-                    Text(profile.bio),
-                    const SizedBox(height: 14),
-                    const Text(
-                      'WHY YOU MATCH',
-                      style: TextStyle(fontWeight: FontWeight.w900),
-                    ),
-                    const SizedBox(height: 8),
-                    const _ReasonRow('Similar cleaning expectations'),
-                    const _ReasonRow('Both prefer a quieter home'),
-                    const _ReasonRow('Matching rent budget'),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 18),
-        Row(
-          key: _actionsTourKey,
-          children: [
-            Expanded(
-              child: NBButton(
-                label: 'PASS',
-                color: AppColors.red,
-                onPressed: () => _nextProfile(),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: NBButton(
-                label: 'LIKE',
-                color: AppColors.green,
-                onPressed: () => _nextProfile(),
+                ],
               ),
             ),
           ],
         ),
+        const SizedBox(height: 18),
+        if (profile == null)
+          _EmptyDiscoverState(
+            onEditFilters: () => _showFilters(context),
+            onClearFilters: () {
+              ref
+                  .read(discoverFilterControllerProvider.notifier)
+                  .clearApplied();
+            },
+          )
+        else
+          NBCard(
+            padding: EdgeInsets.zero,
+            color: AppColors.white,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  height: 210,
+                  width: double.infinity,
+                  decoration: const BoxDecoration(
+                    color: AppColors.blue,
+                    border: Border(
+                      bottom: BorderSide(color: AppColors.black, width: 3),
+                    ),
+                  ),
+                  child: Stack(
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 116,
+                          height: 116,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: AppColors.yellow,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: AppColors.black,
+                              width: 4,
+                            ),
+                          ),
+                          child: Text(
+                            profile.avatar,
+                            style: const TextStyle(
+                              fontSize: 52,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        left: 12,
+                        top: 12,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.green,
+                            border: Border.all(
+                              color: AppColors.black,
+                              width: 3,
+                            ),
+                          ),
+                          child: Text(
+                            'SAMPLE PROFILE',
+                            style: const TextStyle(fontWeight: FontWeight.w900),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${profile.name.toUpperUpper}, ${profile.age}',
+                        style: Theme.of(context).textTheme.headlineMedium,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${profile.job} · ${profile.location}',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 12),
+                      KeyedSubtree(
+                        key: const ValueKey('discover-tour-profile-details'),
+                        child: Column(
+                          key: _detailsTourKey,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: _InfoChip(
+                                    icon: Icons.payments_outlined,
+                                    text: profile.budget,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: _InfoChip(
+                                    icon: Icons.calendar_month,
+                                    text: profile.moveIn,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 14),
+                            Wrap(
+                              spacing: 7,
+                              runSpacing: 7,
+                              children: profile.tags
+                                  .map((tag) => LifestyleTag(tag))
+                                  .toList(),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      Text(profile.bio),
+                      const SizedBox(height: 14),
+                      const Text(
+                        'ABOUT THIS PROFILE',
+                        style: TextStyle(fontWeight: FontWeight.w900),
+                      ),
+                      const SizedBox(height: 6),
+                      const Text(
+                        'Sample profile details are for filter demonstrations. Compatibility scoring is not available yet.',
+                        style: TextStyle(fontSize: 12),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        if (profile != null) ...[
+          const SizedBox(height: 18),
+          Row(
+            key: _actionsTourKey,
+            children: [
+              Expanded(
+                child: NBButton(
+                  label: 'PASS',
+                  color: AppColors.red,
+                  onPressed: () => _nextProfile(profiles.length),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: NBButton(
+                  label: 'LIKE',
+                  color: AppColors.green,
+                  onPressed: () => _nextProfile(profiles.length),
+                ),
+              ),
+            ],
+          ),
+        ],
       ],
     );
     return DiscoverTour(
       targetKeys: [
         _locationTourKey,
         _filtersTourKey,
-        _cardTourKey,
+        _detailsTourKey,
         _actionsTourKey,
       ],
       child: discoverContent,
     );
   }
 
-  void _nextProfile() {
-    setState(() => selected = (selected + 1) % demoProfiles.length);
+  void _nextProfile(int resultCount) {
+    if (resultCount == 0) return;
+    setState(() => selected = (selected + 1) % resultCount);
   }
 
-  void _showFilters(BuildContext context) {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: AppColors.paper,
-      shape: const RoundedRectangleBorder(
-        side: BorderSide(color: AppColors.black, width: 4),
-        borderRadius: BorderRadius.zero,
-      ),
-      builder: (context) => Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'FILTER YOUR PEOPLE',
-              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900),
-            ),
-            const SizedBox(height: 14),
-            const Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                LifestyleTag('CHENNAI', color: AppColors.yellow),
-                LifestyleTag('₹10K–15K'),
-                LifestyleTag('CLEAN'),
-                LifestyleTag('HYBRID / WFH'),
-              ],
-            ),
-            const SizedBox(height: 18),
-            SizedBox(
-              width: double.infinity,
-              child: NBButton(
-                label: 'SHOW PEOPLE',
-                onPressed: () => Navigator.pop(context),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+  Future<void> _showFilters(BuildContext context) async {
+    final action = await showDiscoverQuickFilters(context: context, ref: ref);
+    if (!mounted) return;
+    if (action == QuickFilterAction.advanced) {
+      await context.push('/discover/filters');
+    } else if (action == null) {
+      ref.read(discoverFilterControllerProvider.notifier).applyDraft();
+    }
   }
 }
 
@@ -327,19 +382,44 @@ class _InfoChip extends StatelessWidget {
   }
 }
 
-class _ReasonRow extends StatelessWidget {
-  const _ReasonRow(this.text);
-  final String text;
+class _EmptyDiscoverState extends StatelessWidget {
+  const _EmptyDiscoverState({
+    required this.onEditFilters,
+    required this.onClearFilters,
+  });
+
+  final VoidCallback onEditFilters;
+  final VoidCallback onClearFilters;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Row(
+    return NBCard(
+      color: AppColors.white,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.check_circle, size: 18),
-          const SizedBox(width: 7),
-          Expanded(child: Text(text)),
+          Text(
+            'NO FLATMATES FOUND!',
+            style: Theme.of(context).textTheme.headlineMedium,
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Your filters might be a little too specific. Try adjusting your preferences.',
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            child: NBButton(label: 'EDIT FILTERS', onPressed: onEditFilters),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: NBButton(
+              label: 'CLEAR ALL FILTERS',
+              color: AppColors.orange,
+              onPressed: onClearFilters,
+            ),
+          ),
         ],
       ),
     );
