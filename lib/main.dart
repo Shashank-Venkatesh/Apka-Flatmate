@@ -8,6 +8,8 @@ import 'features/discover/discover_screen.dart';
 import 'features/discover/filtering/filter_screen.dart';
 import 'features/matches/matches_screen.dart';
 import 'features/chat/chat_screen.dart';
+import 'features/profile/profile_edit_screen.dart';
+import 'features/profile/profile_preferences_screen.dart';
 import 'features/profile/profile_screen.dart';
 
 Future<void> main() async {
@@ -70,6 +72,17 @@ class ApkaFlatmateApp extends ConsumerWidget {
               GoRoute(
                 path: '/profile',
                 builder: (context, state) => const ProfileScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'edit',
+                    builder: (context, state) => const ProfileEditScreen(),
+                  ),
+                  GoRoute(
+                    path: 'preferences',
+                    builder: (context, state) =>
+                        const ProfilePreferencesScreen(),
+                  ),
+                ],
               ),
             ],
           ),

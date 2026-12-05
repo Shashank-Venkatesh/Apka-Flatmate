@@ -4,9 +4,10 @@ Apka Flatmate is a Flutter mobile app prototype for finding a flatmate with
 compatible habits, budget, and expectations. The project explores a
 people-first flatmate discovery experience with a bold Neubrutalist design.
 
-> **Status:** UI prototype. The screens currently use local sample content.
-> Authentication, persistent profiles and matches, real chat, and other
-> Supabase-backed features are not implemented.
+> **Status:** Prototype. Discover, Matches, and Chats use local sample content.
+> Profile edits persist on this device only. Authentication, cloud profiles and
+> images, real matches/chat, and other Supabase-backed features are not
+> implemented.
 
 ## What is in the app
 
@@ -14,14 +15,17 @@ people-first flatmate discovery experience with a bold Neubrutalist design.
   functional quick and advanced filters against local demo data.
 - **Matches:** Sample match cards and compatibility labels.
 - **Chats:** A local message composer and a meetup-sheet prototype.
-- **Profile:** Sample profile details, lifestyle preferences, and expectations.
+- **Profile:** Editable personal details, lifestyle preferences, and
+  expectations backed by device-local storage. Profile pictures are not
+  editable.
 - **Shared design:** App colors and typography, plus reusable bordered cards,
   buttons, and tags.
 
-These are demonstrations, not connected product features. Like and pass both
-advance through sample profiles. Match data is fixed demo content. Chat messages
-exist only in screen memory and are not sent or persisted. Profile edit buttons
-and meetup options do not save or propose anything.
+Discover, Matches, and Chats are demonstrations, not connected product
+features. Like and pass both advance through sample profiles. Match data is
+fixed demo content. Chat messages exist only in screen memory and are not sent
+or persisted. Profile edits are saved locally, not associated with an
+authenticated account. Meetup options do not save or propose anything.
 
 ## Getting started
 
@@ -303,18 +307,130 @@ configured at this time.
   `lib/features/discover/filtering/`; focused filter tests are in
   `test/discover_filtering_test.dart`.
 
+## Profile maintenance progress
+
+### Completed
+
+- **Edit profile:** The profile screen opens a dedicated form for name, age,
+  profession, preferred location, monthly budget, and move-in date. Fields are
+  prefilled, validated, saved, and reflected on return. A selected move-in date
+  is applied when confirming or backing out of the picker; the explicit Cancel
+  action discards it.
+- **Lifestyle and expectations:** A separate editor includes every existing
+  Discover `FilterField` plus privacy, bill splitting, guest preferences, and
+  communication expectations. Single-select fields replace their selection;
+  fields marked multi-select retain multiple choices.
+- **Local persistence:** Profile details and preferences are serialized with
+  `shared_preferences`; malformed data and failed saves surface errors rather
+  than pretending to succeed.
+- **Completion:** Recalculated from data: required personal fields contribute
+  80% equally, while every lifestyle and expectation field contributes to the
+  remaining 20%. The indicator is no longer hardcoded.
+- **Scope:** The existing initial avatar remains. Profile picture selection,
+  upload, and removal are not implemented.
+
+### Currently ongoing
+
+- None for the profile feature. The complete test suite currently has unrelated
+  Discover failures against the pre-existing uncommitted expanded demo dataset.
+
+### Planned
+
+- Profile picture selection, preview, upload, persistence, replacement, and
+  removal after authentication and backend storage are configured.
+- Cloud-backed per-user profile persistence after a Supabase user/profile
+  schema, Storage bucket, and access policies are available.
+
+### Bugs identified
+
+- **EDIT PROFILE** and **EDIT LIFESTYLE** are nonfunctional because both buttons
+  called `_noop` in `lib/features/profile/profile_screen.dart`. **Resolved:**
+  they now navigate to dedicated editing interfaces.
+- The profile screen's displayed name, age, details, lifestyle, expectations,
+  avatar, and 82% completion were hardcoded. **Resolved for editable profile
+  data:** fields/preferences now load from device storage and completion is
+  calculated; avatar remains initial-based by design.
+- The move-in date selection was discarded when backing out of the picker
+  without pressing OK. **Resolved:** backing out now applies the selected date;
+  the explicit Cancel action still discards it.
+
+### Successful attempts
+
+- Inspected profile callbacks, data models, persistence, Supabase setup, routing,
+  state management, and Neubrutalist components before implementation.
+- Added profile data and local repository boundaries, an async Riverpod
+  controller, validated detail editing, preference editing, and display UI.
+- Modified `lib/features/profile/profile_screen.dart`,
+  `lib/main.dart`, and this README. Created
+  `lib/features/profile/profile_data.dart`,
+  `lib/features/profile/profile_repository.dart`,
+  `lib/features/profile/profile_state.dart`,
+  `lib/features/profile/profile_edit_screen.dart`,
+  `lib/features/profile/profile_preferences_screen.dart`, and
+  `test/profile_maintenance_test.dart`.
+- Verified the focused profile suite: persistence round-trip, completion
+  recalculation, malformed storage, form validation, move-in date selection on
+  back, and preference editing all pass (6 tests).
+
+### Failed attempts and troubleshooting
+
+- The first focused test run expected 100% completion, but the verified
+  data-driven calculation for the demo profile is 86%; the assertion was
+  corrected to test recalculation rather than an arbitrary fixed score.
+- The first widget-test harness lacked the project's `material_ui` localization
+  setup; it now uses the same UI package as the app. A lazy-list test also needed
+  to scroll until its offscreen preference and save button were built.
+- Initial shell lookup reported `flutter: command not found`; located the
+  installed SDK at `/home/scatterzz/development/flutter/bin/` and ran tests.
+- Full `flutter test` fails in `discover_filtering_test.dart`: several assertions
+  expect results from the original three-profile demo dataset, but the
+  pre-existing uncommitted `lib/data/demo/demo_profiles.dart` now contains a
+  much larger dataset. Its filter-widget test also expects `KABIR, 24` from the
+  original fixture. This task did not modify that file or those unrelated tests.
+
+### Architecture and technical decisions
+
+- Uses the existing Riverpod `AsyncNotifier`, GoRouter child routes,
+  `NBCard`/`NBButton`, and `shared_preferences`; no dependency was added.
+- Profile data is a separate model/repository, not a Discover `DemoProfile`.
+  `shared_preferences` is prototype-only device storage; it is not user-linked
+  cloud persistence or an image upload service.
+- Supabase is optionally initialized, but this repository has no Supabase
+  schema/configuration, authentication, database queries, Storage bucket, or
+  access policies. No image-picker package is present. No image upload is
+  claimed or faked.
+
+### Testing
+
+- Passed: `flutter test test/profile_maintenance_test.dart` (6 profile tests).
+- Passed: `flutter test test/profile_maintenance_test.dart test/discover_tour_test.dart test/widget_test.dart`
+  (10 tests).
+- Full `flutter test`: failed on the unrelated Discover fixture mismatch
+  described above.
+- `flutter analyze` reports only two existing `use_build_context_synchronously`
+  informational lints in `discover_screen.dart` and `discover_tour.dart`;
+  neither is part of this feature.
+- Image lifecycle/upload tests are deferred with profile picture support.
+
+### Remaining work
+
+- Profile-picture selection, editing, upload, persistence, and removal are
+  deferred until backend storage and authenticated user association are
+  configured.
+- Device-local profile data is not synchronized to other devices or a user
+  account.
+
 ## Current gaps
 
-- Authentication, onboarding, editable preferences, and profile persistence
-  are not implemented.
+- Authentication and onboarding are not implemented. Profile edits currently
+  persist only on this device.
 - Discover filtering uses local sample profiles only; profile selection is
   local demo behavior.
 - Match cards use fixed sample data; mutual matching is not implemented.
 - Chat is not connected to another user, Supabase Realtime, or persistent
   storage.
-- Meetup and profile-edit actions are prototypes and do not save data.
-- Notifications, image upload/storage, and production release signing are not
-  configured.
+- Meetup options remain a prototype. Profile picture image upload/storage and
+  production release signing are not configured.
 - Additional app-level loading, error, and empty states are not implemented.
 
 ## Useful documentation
